@@ -330,9 +330,37 @@ Voucher signer (backend key): `0xcbD92139F15108Dc95590D74dC8A83a4946CE535` · Ow
 | GembaERC721AFactory | `0x186981c897D5F395a0B376Cb9752ffEb1c73880a` | `0x8855E0c69F4461FE0dE577eA443dad5c1dBbA465` |
 | GembaERC1155Factory (28.11.2026) | `0xc0FB05cF51AeEcE442AE45c3C7636Cc09035347E` | `0xD79D6FbD917e3cE54C28a10e56c924E0E6e35442` |
 | GembaPersonalWalletFactory | `0x72b1fdf87c995757FAa490A3F77c6CDEC67bDB70` | `0x5F10c9385b5620ed8FDAFD08c8e4BbD86D3DF0ce` |
-| GembaSwapRouter (30 bp, price limit must be 0 — 28.11.2026) | `0x120542336a928eC5A429919bDbA9D615E6d76B95` | — |
+| GembaSwapRouter (30 bp, price limit must be 0 — 28.11.2026) | `0x120542336a928eC5A429919bDbA9D615E6d76B95` | `0x316ECf454fC85875B070D1c63d03F40D0946fc74` (on our Uniswap V3, see below) |
 | GembaRocketFactory (18.11.2026) | `0x255D8ec901C01Ecf2193ADF8e8ab51dA5F265bf9` | `0x71Db662b9B0489B382C5fA82Ed211e2E662F385C` |
 | GembaSwapRouterV2 (18.11.2026, 30 bp) | `0x6Dd6D546b75b5146C1e4D9fBd436892B6DEbA7FE` | `0x3b540321147dD267FA178Cb6bffA5E80E3CD9218` |
+
+### Uniswap V3 on GembaBlockchain testnet (28.11.2026)
+
+GembaBlockchain had only Uniswap V2. It now has the **official Uniswap V3** — the bytecode from npm (`@uniswap/v3-core` 1.0.1,
+`@uniswap/v3-periphery` 1.4.4, `@uniswap/swap-router-contracts` 1.3.1; pool init code hash `0xe34f…8b54`, so every Uniswap
+library computes the right pool addresses), deployed by `scripts/deploy-uniswap-v3-gemba.js` and verified on gembascan
+from Uniswap's sources (`scripts/verify-uniswap-v3-gemba.js`, compiled bytecode == on-chain) — plus our `GembaSwapRouter`
+on top, exactly as on Sepolia. Record: `scripts/deployed-uniswap-v3-gembatestnet.json`. Owner of the factory and of
+GembaSwapRouter: `0xB0Bf…e73225`. Fee tiers 0.01 / 0.05 / 0.3 / 1 %.
+
+| contract | GembaBlockchain testnet |
+|---|---|
+| UniswapV3Factory | `0x6B10501aAe5decA1EaC80BA2e0028cEcdeA217B6` |
+| NonfungiblePositionManager | `0x90EfBf15F047b2652715D6D3d3fb17111382C8B7` |
+| SwapRouter02 | `0x40BC6E83abA6Cc3548FE68932F4c09016257C32C` |
+| QuoterV2 | `0x8af7146e7BE7Fa53faaF70235D409417e5A686A5` |
+| TickLens | `0xC71d6eEFAD767457126b1fE147ee4881FE9C19C4` |
+| NonfungibleTokenPositionDescriptor (label GMB) | `0xb1519B038F0D49f88251cc42B49c701Df44E892B` |
+| NFTDescriptor (library) | `0xdA339772dC5Ae5C178875f62a927082816170B74` |
+| **GembaSwapRouter** (30 bp, price limit must be 0) | `0x316ECf454fC85875B070D1c63d03F40D0946fc74` |
+| WGMB (wrapped native) | `0x4A74DB9c9cE285960d01B53a626945DDd100e8d8` |
+
+Notes: the chain's Uniswap V2 is another build (different pair init code hash), so **SwapRouter02's V2 functions cannot
+reach its pairs** — V2 trades go through the chain's own V2 router / GembaSwapRouterV2. Public-node gas estimates under-count
+V3's nested cold writes here (a first swap and a `decreaseLiquidity` ran out of gas at the plain estimate): send with
+max(estimate × 2, 800 000). GembaBlockchain bills at least half the gas limit. E2E: `scripts/e2e-uniswap-v3-gemba.js`
+(fork and LIVE, 8/8: pools at the official CREATE2 address, a position with its NFT, QuoterV2 == the swap's output, the
+0.3 % fee exact, a non-zero price limit refused, liquidity removed).
 
 The 28.11.2026 contracts fix the review of 26.11.2026 (Advanced H1/H2, ERC1155 F2, V3 router M-1) — see the last addendum of
 [`SECURITY-AUDIT.md`](SECURITY-AUDIT.md); records in `scripts/deployed-audit-fix-<network>.json`. The factories they replace had created no tokens.

@@ -1,0 +1,93 @@
+{
+  "network": "gembatestnet",
+  "chainId": 821207,
+  "owner": "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+  "wrappedNative": "0x4A74DB9c9cE285960d01B53a626945DDd100e8d8",
+  "v2Factory": "0x15752A99d2e06d001F5d228AA158EbD687276DB4",
+  "poolInitCodeHash": "0xe34f199b19b2b4f47f68442619d555527d244f78a3297ea89325f843f87b8b54",
+  "packages": {
+    "@uniswap/v3-core": "1.0.1",
+    "@uniswap/v3-periphery": "1.4.4",
+    "@uniswap/swap-router-contracts": "1.3.1"
+  },
+  "contracts": {
+    "UniswapV3Factory": {
+      "address": "0x6B10501aAe5decA1EaC80BA2e0028cEcdeA217B6",
+      "args": [],
+      "tx": "0x5a6c489d022e0a99bac193a5417a53adccf633fa3a3d3614679c2bfdf0c2d4fb",
+      "block": 5771763,
+      "source": "@uniswap/v3-core@1.0.1"
+    },
+    "NFTDescriptor": {
+      "address": "0xdA339772dC5Ae5C178875f62a927082816170B74",
+      "args": [],
+      "tx": "0xadd318efcc81214dccb93f31b095474604b2f979efc8fad4cedb25985c48aa3b",
+      "block": 5771765,
+      "source": "@uniswap/v3-periphery@1.4.4"
+    },
+    "NonfungibleTokenPositionDescriptor": {
+      "address": "0xb1519B038F0D49f88251cc42B49c701Df44E892B",
+      "args": [
+        "0x4A74DB9c9cE285960d01B53a626945DDd100e8d8",
+        "0x474d420000000000000000000000000000000000000000000000000000000000"
+      ],
+      "tx": "0xcf31f2841d2c64c191558686e38fc36d9fb40a74b9555f32a497d05a3e492407",
+      "block": 5771766,
+      "source": "@uniswap/v3-periphery@1.4.4"
+    },
+    "NonfungiblePositionManager": {
+      "address": "0x90EfBf15F047b2652715D6D3d3fb17111382C8B7",
+      "args": [
+        "0x6B10501aAe5decA1EaC80BA2e0028cEcdeA217B6",
+        "0x4A74DB9c9cE285960d01B53a626945DDd100e8d8",
+        "0xb1519B038F0D49f88251cc42B49c701Df44E892B"
+      ],
+      "tx": "0x0dacba566ae83720a40c7e09805a476ca3fb2d0ba4ecd524c50b353895ccdc1c",
+      "block": 5771769,
+      "source": "@uniswap/v3-periphery@1.4.4"
+    },
+    "QuoterV2": {
+      "address": "0x8af7146e7BE7Fa53faaF70235D409417e5A686A5",
+      "args": [
+        "0x6B10501aAe5decA1EaC80BA2e0028cEcdeA217B6",
+        "0x4A74DB9c9cE285960d01B53a626945DDd100e8d8"
+      ],
+      "tx": "0x3ab91f47bc0c0f0b139c5820308231239ca546a8262f3c3a086b40a54ce82b52",
+      "block": 5771772,
+      "source": "@uniswap/v3-periphery@1.4.4"
+    },
+    "TickLens": {
+      "address": "0xC71d6eEFAD767457126b1fE147ee4881FE9C19C4",
+      "args": [],
+      "tx": "0xf22e81df62a5a544d154a64bdc0aff039b2f78651109d52ef784cee6a7e449d6",
+      "block": 5771774,
+      "source": "@uniswap/v3-periphery@1.4.4"
+    },
+    "SwapRouter02": {
+      "address": "0x40BC6E83abA6Cc3548FE68932F4c09016257C32C",
+      "args": [
+        "0x15752A99d2e06d001F5d228AA158EbD687276DB4",
+        "0x6B10501aAe5decA1EaC80BA2e0028cEcdeA217B6",
+        "0x90EfBf15F047b2652715D6D3d3fb17111382C8B7",
+        "0x4A74DB9c9cE285960d01B53a626945DDd100e8d8"
+      ],
+      "tx": "0x77def2836a0eebca43404bdc72fd6a3afd0d69ae49ddfb0ee9df30d658588915",
+      "block": 5771777,
+      "source": "@uniswap/swap-router-contracts@1.3.1"
+    },
+    "GembaSwapRouter": {
+      "address": "0x316ECf454fC85875B070D1c63d03F40D0946fc74",
+      "args": [
+        "0x40BC6E83abA6Cc3548FE68932F4c09016257C32C",
+        "0x4A74DB9c9cE285960d01B53a626945DDd100e8d8",
+        "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+        "30"
+      ],
+      "tx": "0xa62a4fe36f54f976e95e63c15f8f5e6acb25eb6e9f4406768f7fb1c6abbdab45",
+      "block": 5771779,
+      "source": "GembaTools contracts/GembaSwapRouter.sol"
+    }
+  },
+  "checkedAt": "2026-11-28T18:14:12.626Z",
+  "checks": 18
+}
