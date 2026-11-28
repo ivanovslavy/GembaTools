@@ -1,0 +1,16 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "note": "WGMB-address recovery 29.11.2026: founder 0x5578…a5dC burned nonces 8..108 on Sepolia and deployed this at nonce 109 → 0x4A74… (the GembaBlockchain WGMB address). 2.1 SepoliaETH (1 + 1 + 0.1 sent on the wrong network) returned to 0x8eB8…e298; every future payment is forwarded there.",
+  "contracts": {
+    "forwarder": {
+      "address": "0x4A74DB9c9cE285960d01B53a626945DDd100e8d8",
+      "args": [],
+      "fqn": "contracts/recovery/SepoliaWgmbForwarder.sol:SepoliaWgmbForwarder",
+      "tx": "0x772adafa1aebd60d4ca637871deb1c804166b1477d030c89bece8d94f096ce57",
+      "deployerNonce": 109,
+      "owner": "0x8eB8Bf106EbC9834a2586D04F73866C7436Ce298",
+      "returned": "2.1"
+    }
+  }
+}

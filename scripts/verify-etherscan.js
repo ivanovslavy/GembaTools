@@ -14,15 +14,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const chainid = String((await ethers.provider.getNetwork()).chainId);
   const key = process.env.ETHERSCAN_API_KEY;
   if (!key) throw new Error("ETHERSCAN_API_KEY missing");
-  const list = Object.entries(rec.contracts).map(([k, v]) => [k, v.address, v.args]);
+  const list = Object.entries(rec.contracts).map(([k, v]) => [k, v.address, v.args, v.fqn]);
   if (rec.extraRouterUnused) list.push(["swapRouter", rec.extraRouterUnused.address, rec.contracts.swapRouter.args]);
   let failed = 0;
-  for (const [k, address, args] of list) {
+  for (const [k, address, args, fqnOverride] of list) {
     const q = new URLSearchParams({ chainid, module: "contract", action: "getsourcecode", address, apikey: key });
     const have = await fetch(`${API}?${q}`).then((r) => r.json());
     if (have.result?.[0]?.SourceCode) { console.log(`already verified ${k} ${address}`); continue; }
     const name = NAMES[k];
-    const fqn = `contracts/${name}.sol:${name}`;
+    const fqn = fqnOverride || `contracts/${name}.sol:${name}`;   // a record may name the contract itself (fqn)
     const bi = await artifacts.getBuildInfo(fqn);
     const art = await artifacts.readArtifact(fqn);
     const body = new URLSearchParams({
