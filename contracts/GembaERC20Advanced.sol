@@ -8,10 +8,28 @@ import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 /**
  * @title GembaERC20Advanced
  * @author Gemba EOOD (https://gembatools.io)
- * @notice Advanced ERC20 token with configurable tax, built-in presale, and anti-bot protection.
+ * @notice Advanced ERC20 token with configurable tax, built-in presale, and a launch anti-bot guard.
+ *
+ * v2 (28.11.2026, audit of 26.11.2026 H1/H2):
+ *  - NO ban list. An owner-controlled blacklist could ban the DEX pair and stop every sale (a honeypot),
+ *    and after renounceOwnership the ban was permanent.
+ *  - The anti-bot is no longer started by the owner at any time for any length. Its three settings are
+ *    fixed at creation and capped here: duration <= 15 minutes, max wallet on BUY <= 3 % of the supply
+ *    (0 = no limit), BURNED sell tax <= 50 % (0 = none). It starts by itself, once, when the owner first
+ *    adds liquidity, and after it ends there is no limit and no anti-bot tax, forever.
+ *  - The token creates its own Uniswap-V2 pool (token / wrapped native) at deploy and registers it, so the
+ *    guard knows the pool from the first block. Until the owner's first liquidity nobody else can trade
+ *    with that pool (no one can seed it at a wrong price or start the clock), and ownership cannot be
+ *    renounced before trading has opened (the pool would stay closed forever).
+ *  - Plain wallet-to-wallet transfers and presale purchases are never limited by the guard.
  *
  * Created via GembaTools — https://gembatools.io
  */
+
+interface IGembaV2Factory {
+    function getPair(address tokenA, address tokenB) external view returns (address pair);
+    function createPair(address tokenA, address tokenB) external returns (address pair);
+}
 
 struct AdvancedTokenParams {
     string name;
@@ -27,6 +45,12 @@ struct AdvancedTokenParams {
     bool taxOnBuy;
     bool taxOnSell;
     bool taxOnTransfer;
+    // v2: the launch guard (fixed at creation) and the pool venue
+    uint32 antiBotDuration;      // seconds, 0 = no guard, <= MAX_ANTIBOT_DURATION
+    uint16 antiBotMaxWalletBps;  // max balance after a BUY, in bps of the initial supply; 0 = no limit, <= 300
+    uint16 antiBotSellBurnBps;   // share of a SELL that is burned; 0 = none, <= 5000
+    address v2Factory;           // Uniswap-V2 style factory of this network
+    address weth;                // wrapped native of this network
 }
 
 contract GembaERC20Advanced is ERC20, Ownable, ReentrancyGuard {
@@ -49,7 +73,6 @@ contract GembaERC20Advanced is ERC20, Ownable, ReentrancyGuard {
 
     mapping(address => bool) public isExcludedFromTax;
     mapping(address => bool) public isDexPair;
-    mapping(address => bool) public isBanned;
 
     // ======================== PRESALE ========================
 
@@ -63,13 +86,32 @@ contract GembaERC20Advanced is ERC20, Ownable, ReentrancyGuard {
     mapping(address => uint256) public presalePurchased;
     mapping(address => bool) public isPresaleBuyer;
 
-    // ======================== ANTI-BOT ========================
+    // ======================== LAUNCH GUARD ========================
 
-    bool public antiBotEnabled;
-    uint256 public antiBotStartTime;
-    uint256 public antiBotDuration;
-    uint256 public antiBotMaxPerWallet;
-    mapping(address => uint256) public lastTxBlock;
+    string public constant VERSION = "2.0.0";
+
+    uint256 public constant MAX_ANTIBOT_DURATION = 15 minutes;
+    uint16 public constant MAX_ANTIBOT_MAX_WALLET_BPS = 300;   // 3 %
+    uint16 public constant MAX_ANTIBOT_SELL_BURN_BPS = 5_000;  // 50 %
+    uint256 private constant BPS = 10_000;
+
+    /// @notice The Uniswap-V2 pool (token / wrapped native) this token created at deploy. The guard watches it.
+    address public immutable mainPair;
+    /// @notice Supply at creation; the max-wallet limit is a share of THIS number (burns do not shrink it).
+    uint256 public immutable INITIAL_SUPPLY;
+
+    uint256 public immutable antiBotDuration;
+    uint16 public immutable antiBotMaxWalletBps;
+    uint16 public immutable antiBotSellBurnBps;
+
+    /// @notice When the owner first added liquidity (0 = trading not open yet). Set once, never again.
+    uint256 public tradingOpenedAt;
+    /// @notice Tokens burned by the guard's sell tax.
+    uint256 public totalAntiBotBurned;
+
+    error TradingNotOpen();
+    error AntiBotMaxWalletExceeded(uint256 balanceAfter, uint256 limit);
+    error RenounceBeforeTradingOpen();
 
     // ======================== EVENTS ========================
 
@@ -77,7 +119,6 @@ contract GembaERC20Advanced is ERC20, Ownable, ReentrancyGuard {
     event TaxReceiverUpdated(address indexed oldReceiver, address indexed newReceiver);
     event TaxConfigUpdated(bool onBuy, bool onSell, bool onTransfer);
     event AddressExcluded(address indexed account, bool excluded);
-    event AddressBanned(address indexed account, bool banned);
     event DexPairUpdated(address indexed pair, bool isPair);
 
     event PresaleOpened(uint256 rate, uint256 tokensAvailable, uint256 maxPerWallet);
@@ -86,8 +127,8 @@ contract GembaERC20Advanced is ERC20, Ownable, ReentrancyGuard {
     event TokensPurchased(address indexed buyer, uint256 ethAmount, uint256 tokenAmount);
     event PresaleBuyerTaxConfig(bool excluded, uint16 reducedRate);
 
-    event AntiBotConfigured(uint256 duration, uint256 maxPerWallet);
-    event AntiBotStarted(uint256 startTime, uint256 endTime);
+    event TradingOpened(uint256 openedAt, uint256 antiBotEndsAt);
+    event AntiBotBurned(address indexed seller, uint256 amount);
 
     event CreatedViaGembaTools(address indexed token, string name, string symbol);
 
@@ -100,6 +141,22 @@ contract GembaERC20Advanced is ERC20, Ownable, ReentrancyGuard {
         require(p.buyTax <= MAX_TAX, "GembaERC20Advanced: buy tax exceeds 5%");
         require(p.sellTax <= MAX_TAX, "GembaERC20Advanced: sell tax exceeds 5%");
         require(p.transferTax <= MAX_TAX, "GembaERC20Advanced: transfer tax exceeds 5%");
+        require(p.antiBotDuration <= MAX_ANTIBOT_DURATION, "GembaERC20Advanced: anti-bot longer than 15 minutes");
+        require(p.antiBotMaxWalletBps <= MAX_ANTIBOT_MAX_WALLET_BPS, "GembaERC20Advanced: anti-bot max wallet above 3%");
+        require(p.antiBotSellBurnBps <= MAX_ANTIBOT_SELL_BURN_BPS, "GembaERC20Advanced: anti-bot sell burn above 50%");
+        require(p.v2Factory != address(0) && p.weth != address(0), "GembaERC20Advanced: zero venue");
+
+        antiBotDuration = p.antiBotDuration;
+        antiBotMaxWalletBps = p.antiBotMaxWalletBps;
+        antiBotSellBurnBps = p.antiBotSellBurnBps;
+
+        // The pool exists from the first block. If someone created it already (the address of a new token is
+        // predictable), it is reused instead of letting that pre-creation block the deploy.
+        address pair = IGembaV2Factory(p.v2Factory).getPair(address(this), p.weth);
+        if (pair == address(0)) pair = IGembaV2Factory(p.v2Factory).createPair(address(this), p.weth);
+        mainPair = pair;
+        isDexPair[pair] = true;
+        emit DexPairUpdated(pair, true);
 
         _decimals = p.tokenDecimals;
         taxReceiver = p.taxReceiver == address(0) ? p.owner : p.taxReceiver;
@@ -120,6 +177,7 @@ contract GembaERC20Advanced is ERC20, Ownable, ReentrancyGuard {
             _mint(address(this), presaleTokens);
         }
         _mint(p.owner, totalTokens - presaleTokens);
+        INITIAL_SUPPLY = totalTokens;
 
         emit CreatedViaGembaTools(address(this), p.name, p.symbol);
     }
@@ -133,20 +191,36 @@ contract GembaERC20Advanced is ERC20, Ownable, ReentrancyGuard {
     // ======================== TRANSFER LOGIC ========================
 
     function _update(address from, address to, uint256 amount) internal virtual override {
-        require(!isBanned[from], "GembaERC20Advanced: sender banned");
-        require(!isBanned[to], "GembaERC20Advanced: recipient banned");
-
-        if (antiBotEnabled && antiBotStartTime > 0) {
-            if (block.timestamp <= antiBotStartTime + antiBotDuration) {
-                if (from != address(0) && to != address(0)) {
-                    require(lastTxBlock[to] < block.number, "GembaERC20Advanced: 1 tx per block");
-                    lastTxBlock[to] = block.number;
-
-                    if (antiBotMaxPerWallet > 0 && !isExcludedFromTax[to]) {
-                        require(
-                            balanceOf(to) + amount <= antiBotMaxPerWallet,
-                            "GembaERC20Advanced: exceeds anti-bot wallet limit"
-                        );
+        if (from != address(0) && to != address(0)) {
+            address pair = mainPair;
+            bool fromPair = from == pair;
+            bool toPair = to == pair;
+            if (fromPair || toPair) {
+                address own = owner();
+                bool ownerSide = from == own || to == own;
+                if (tradingOpenedAt == 0) {
+                    // Before the owner's first liquidity only the owner may move tokens in or out of the pool.
+                    // The owner's first transfer INTO the pool (adding liquidity) opens trading and starts the guard.
+                    if (!ownerSide) revert TradingNotOpen();
+                    if (toPair && from == own) {
+                        tradingOpenedAt = block.timestamp;
+                        emit TradingOpened(block.timestamp, block.timestamp + antiBotDuration);
+                    }
+                } else if (!ownerSide && block.timestamp < tradingOpenedAt + antiBotDuration) {
+                    if (fromPair && antiBotMaxWalletBps != 0) {
+                        // BUY: the buyer's balance after this transfer may not exceed the limit.
+                        uint256 limit = (INITIAL_SUPPLY * antiBotMaxWalletBps) / BPS;
+                        uint256 after_ = balanceOf(to) + amount;
+                        if (after_ > limit) revert AntiBotMaxWalletExceeded(after_, limit);
+                    } else if (toPair && antiBotSellBurnBps != 0) {
+                        // SELL: a share is burned (to nobody — the owner gains nothing from it).
+                        uint256 burnAmt = (amount * antiBotSellBurnBps) / BPS;
+                        if (burnAmt != 0) {
+                            super._update(from, address(0), burnAmt);
+                            totalAntiBotBurned += burnAmt;
+                            emit AntiBotBurned(from, burnAmt);
+                            amount -= burnAmt;
+                        }
                     }
                 }
             }
@@ -253,9 +327,11 @@ contract GembaERC20Advanced is ERC20, Ownable, ReentrancyGuard {
 
         presaleFinalized = true;
 
-        uint256 unsold = presaleTokensLeft;
+        // Everything the contract still holds goes back — not only what was opened. Tokens reserved for the presale
+        // but never opened (or a presale never opened at all) were locked here forever (audit 26.11.2026).
+        presaleTokensLeft = 0;
+        uint256 unsold = balanceOf(address(this));
         if (unsold > 0) {
-            presaleTokensLeft = 0;
             super._update(address(this), owner(), unsold);
         }
 
@@ -268,26 +344,36 @@ contract GembaERC20Advanced is ERC20, Ownable, ReentrancyGuard {
         emit PresaleFinalized(ethBalance, unsold);
     }
 
-    // ======================== ANTI-BOT ========================
+    // ======================== LAUNCH GUARD (views) ========================
 
-    function configureAntiBot(uint256 duration_, uint256 maxPerWallet_) external onlyOwner {
-        require(antiBotStartTime == 0, "GembaERC20Advanced: anti-bot already started");
-        antiBotDuration = duration_;
-        antiBotMaxPerWallet = maxPerWallet_;
-        antiBotEnabled = true;
-        emit AntiBotConfigured(duration_, maxPerWallet_);
+    function tradingOpen() public view returns (bool) {
+        return tradingOpenedAt != 0;
     }
 
-    function startAntiBot() external onlyOwner {
-        require(antiBotEnabled, "GembaERC20Advanced: configure anti-bot first");
-        require(antiBotStartTime == 0, "GembaERC20Advanced: already started");
-        antiBotStartTime = block.timestamp;
-        emit AntiBotStarted(block.timestamp, block.timestamp + antiBotDuration);
+    /// @notice When the guard ends (0 while trading is not open).
+    function antiBotEndsAt() public view returns (uint256) {
+        return tradingOpenedAt == 0 ? 0 : tradingOpenedAt + antiBotDuration;
     }
 
-    function isAntiBotActive() external view returns (bool) {
-        if (!antiBotEnabled || antiBotStartTime == 0) return false;
-        return block.timestamp <= antiBotStartTime + antiBotDuration;
+    function isAntiBotActive() public view returns (bool) {
+        return tradingOpenedAt != 0 && block.timestamp < tradingOpenedAt + antiBotDuration;
+    }
+
+    /// @notice Max balance a BUY may leave right now (0 = no limit).
+    function currentMaxWallet() external view returns (uint256) {
+        if (!isAntiBotActive() || antiBotMaxWalletBps == 0) return 0;
+        return (INITIAL_SUPPLY * antiBotMaxWalletBps) / BPS;
+    }
+
+    /// @notice Share of a SELL burned right now, in bps (0 = none).
+    function currentSellBurnBps() external view returns (uint256) {
+        return isAntiBotActive() ? antiBotSellBurnBps : 0;
+    }
+
+    /// @dev Renouncing before the owner's first liquidity would leave the pool closed forever.
+    function renounceOwnership() public override onlyOwner {
+        if (tradingOpenedAt == 0) revert RenounceBeforeTradingOpen();
+        super.renounceOwnership();
     }
 
     // ======================== TAX MANAGEMENT ========================
@@ -327,12 +413,6 @@ contract GembaERC20Advanced is ERC20, Ownable, ReentrancyGuard {
     function setExcludedFromTax(address account, bool excluded) external onlyOwner {
         isExcludedFromTax[account] = excluded;
         emit AddressExcluded(account, excluded);
-    }
-
-    function setBanned(address account, bool banned) external onlyOwner {
-        require(account != owner(), "GembaERC20Advanced: cannot ban owner");
-        isBanned[account] = banned;
-        emit AddressBanned(account, banned);
     }
 
     function setDexPair(address pair, bool isPair) external onlyOwner {

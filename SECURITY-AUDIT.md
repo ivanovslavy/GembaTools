@@ -16,7 +16,8 @@ symbolic execution — and then a **live-fire run on Sepolia** where the attacks
 executed as real on-chain transactions against a fresh deployment.
 
 Six findings were identified (1 high, 4 medium/low, 1 low). **All were remediated**
-and the fixes were re-verified both locally and on-chain. Final state:
+and the fixes were re-verified both locally and on-chain. Final state (as of 2026-08-02 — a later review found more;
+see the **2026-11-28 addendum** at the end):
 
 | Layer | Result |
 |-------|--------|
@@ -250,3 +251,46 @@ views (`b == 0`); `unused-return` — the `blockTimestampLast` of `getReserves`.
 **Deployed 2026-11-18 (testnets only, verified):** see README → Deployed Contracts.
 
 *Signed:* Slavcho Ivanov — Tech Lead, GembaIT · 2026-11-18 (self-audit)
+
+## Addendum — 2026-11-28: fixes after the review of 2026-11-26
+
+A review of 2026-11-26 found issues this self-audit had not: two **high** ones in the Advanced token that let its
+owner stop every sale (a honeypot), and two medium ones. They are fixed in new contracts; the factories they replace
+had created **0** tokens on either network and are no longer used by the app.
+
+| # | Contract | Problem (before) | Fix |
+|---|---|---|---|
+| H1 | `GembaERC20Advanced` | `setBanned` on any address, the DEX pair included → nobody can sell; permanent after `renounceOwnership` | **ban list removed** |
+| H2 | `GembaERC20Advanced` | anti-bot started by the owner at any time, any duration (100 years possible); "1 tx per block" keyed on the recipient = one sale per block for the whole token, griefable with 0-token transfers; the wallet cap also applied to the pair → every sell failed | **launch guard** fixed at creation: duration ≤ 15 min, max wallet on BUY ≤ 3 % of the initial supply (0 = none), BURNED sell share ≤ 50 % (0 = none). Starts by itself, once, with the owner's first liquidity; sells always possible; wallet-to-wallet, presale and the owner never limited |
+| — | `GembaERC20Advanced` | pool unknown until the owner registered it by hand (unguarded first blocks) | the token **creates its own Uniswap-V2 pool** at deploy (reuses one pre-created for its predicted address) and registers it; nobody but the owner can use the pool before the owner's first liquidity; no renounce before that |
+| — | `GembaERC20Advanced` | presale tokens never opened were locked in the contract forever | `finalizePresale` returns everything the contract holds |
+| F2 | `GembaERC1155` | `mintBatch` with a repeated id passed the cap (100 → 300) | cap checked **after** minting, per id |
+| M-1 | `GembaSwapRouter` (V3) | caller's `sqrtPriceLimitX96` → partial fills: ETH left in SwapRouter02 (anyone takes it with `refundETH`), tokens stuck here, fee on the whole amount | the parameter must be **0** (ABI unchanged); a swap fills completely or reverts, `amountOutMinimum` protects the buyer |
+
+**Tests** — hardhat 100 (incl. `test/03` 16 Advanced v2 cases on real Uniswap V2 bytecode + a 40-token randomized
+property: sells never revert, the burn is exact, the cap is never exceeded; `test/05` F2; `test/08` M-1) · forge
+6 · **canaries**: eight defects re-introduced one at a time (duration uncapped, pool not locked, sell not burned, buy
+not capped, renounce before trading, presale remainder, 1155 cap before mint, router price limit) — each turned its
+test red, restored = green.
+
+**Forks of the live networks** (`scripts/e2e-audit-fixes-fork.js`, real Uniswap V2/V3 + our live GembaSwapRouterV2):
+Sepolia 14/14, GembaBlockchain 12/12.
+
+**Deployed** (`scripts/deploy-audit-fixes.js`, records `scripts/deployed-audit-fix-<network>.json`; owner and fee
+recipient `0xB0Bf…e73225`, voucher signer unchanged; live bytecode == this build with immutables masked):
+
+| network | GembaERC20AdvancedFactory v2 | GembaERC1155Factory | GembaSwapRouter (V3) |
+|---|---|---|---|
+| Sepolia | `0x95bc7f2670e817DB52181Bc0aca597a48639b42b` | `0xc0FB05cF51AeEcE442AE45c3C7636Cc09035347E` | `0x120542336a928eC5A429919bDbA9D615E6d76B95` |
+| GembaBlockchain testnet | `0x2a9ecEf31841Aa08Bd85Fb2c3D519885ED20d6d9` | `0xD79D6FbD917e3cE54C28a10e56c924E0E6e35442` | — (no V3) |
+
+A second, identical V3 router `0x8E39cFD2E2f033Bf574BdCEDf368b16Eefd6fB33` exists on Sepolia: a lagging RPC read
+"no code" for the first one and the script deployed again. Same owner, **not used anywhere**. The deploy script now
+waits a minute before it believes "no code".
+
+**Replaced (not used by the app any more):** Advanced `0x99c950E4…426B` / `0x925f751d…6def`, ERC1155
+`0x21BedCc6…62fC` / `0x0671fe22…FF84`, V3 router `0x3c96FD37…126B`.
+
+**Still open from the 2026-11-26 review:** H3 — the Rocket launcher mints 100 % of the LP to the creator, unlocked
+(the creator can pull the pool after the guardian window).
+

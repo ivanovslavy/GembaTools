@@ -43,7 +43,7 @@ describe("Factories — fee / refund / access", () => {
     // Tax
     await f.taxFactory.connect(f.alice).createToken("B", "B", 18, 1n, f.bob.address, 500n, ...(await vx(f.taxFactory, f.alice)), { value: FEE });
     // Advanced
-    await f.advancedFactory.connect(f.alice).createToken("C", "C", 18, 100n, 0n, f.bob.address, 0, 0, 0, false, false, false, ...(await vx(f.advancedFactory, f.alice)), { value: FEE });
+    await f.advancedFactory.connect(f.alice).createToken({ name: "C", symbol: "C", decimals: 18, totalSupply: 100n, presaleAmount: 0n, taxReceiver: f.bob.address, buyTax: 0, sellTax: 0, transferTax: 0, taxOnBuy: false, taxOnSell: false, taxOnTransfer: false, antiBotDuration: 0, antiBotMaxWalletBps: 0, antiBotSellBurnBps: 0 }, ...(await vx(f.advancedFactory, f.alice)), { value: FEE });
     // ERC721
     await f.erc721Factory.connect(f.alice).createToken("D", "D", 100n, "ipfs://d/", "ipfs://d.json", f.bob.address, 500, ...(await vx(f.erc721Factory, f.alice)), { value: FEE });
     // ERC721A / AdvancedNFT

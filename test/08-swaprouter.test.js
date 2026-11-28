@@ -78,6 +78,18 @@ describe("GembaSwapRouter", () => {
     expect(after).to.be.gt(before - rc.gasUsed * rc.gasPrice); // net positive ETH minus gas
   });
 
+  it("M-1: a non-zero sqrtPriceLimitX96 is refused on all three swaps (a swap fills completely or reverts)", async () => {
+    const { swapRouter, alice, tokenOut } = await loadFixture(withDex);
+    const t = await tokenOut.getAddress();
+    await expect(swapRouter.connect(alice).swapETHForTokens(t, 3000, 0, 1, DL(), { value: ethers.parseEther("1") }))
+      .to.be.revertedWith("price limit not supported");
+    await expect(swapRouter.connect(alice).swapTokensForETH(t, 3000, ethers.parseEther("1"), 0, 1, DL()))
+      .to.be.revertedWith("price limit not supported");
+    await expect(swapRouter.connect(alice).swapTokensForTokens(t, t, 3000, 3000, ethers.parseEther("1"), 0, 1, DL()))
+      .to.be.revertedWith("price limit not supported");
+    await expect(swapRouter.connect(alice).swapETHForTokens(t, 3000, 0, 0, DL(), { value: ethers.parseEther("1") })).to.not.be.reverted;
+  });
+
   it("setFee owner-only + MAX_FEE 1% cap", async () => {
     const { swapRouter, owner, alice } = await loadFixture(deployAll);
     await expect(swapRouter.connect(alice).setFee(50)).to.be.reverted;

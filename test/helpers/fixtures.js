@@ -1,6 +1,9 @@
 // Full GembaTools deployment fixture — all 6 factories + the swap router (mocked
 // Uniswap) + actors. Mirrors how scripts/deploy.js wires the platform.
 const { ethers } = require("hardhat");
+const V2FactoryArt = require("@uniswap/v2-core/build/UniswapV2Factory.json");
+const V2RouterArt = require("@uniswap/v2-periphery/build/UniswapV2Router02.json");
+const V2WETHArt = require("@uniswap/v2-periphery/build/WETH9.json");
 
 const FEE = ethers.parseEther("0.01"); // native creation fee carried in the voucher (on-chain fee mode)
 const PLATFORM_FEE_BPS = 30n;          // 0.3% swap fee
@@ -18,7 +21,13 @@ async function deployAll() {
   // Factories
   const erc20Factory     = await dep("GembaERC20Factory", owner.address, feeRecipient.address, voucherSigner.address);
   const taxFactory       = await dep("GembaERC20TaxFactory", owner.address, feeRecipient.address, voucherSigner.address);
-  const advancedFactory  = await dep("GembaERC20AdvancedFactory", owner.address, feeRecipient.address, voucherSigner.address);
+  // The Advanced token creates its own pool on a REAL Uniswap V2 venue (v2-core / v2-periphery bytecode).
+  const v2Factory = await new ethers.ContractFactory(V2FactoryArt.abi, V2FactoryArt.bytecode, owner).deploy(owner.address);
+  const v2Weth = await new ethers.ContractFactory(V2WETHArt.abi, V2WETHArt.bytecode, owner).deploy();
+  const v2Router = await new ethers.ContractFactory(V2RouterArt.abi, V2RouterArt.bytecode, owner)
+    .deploy(await v2Factory.getAddress(), await v2Weth.getAddress());
+  const advancedFactory  = await dep("GembaERC20AdvancedFactory", owner.address, feeRecipient.address, voucherSigner.address,
+    await v2Factory.getAddress(), await v2Weth.getAddress());
   const erc721Factory    = await dep("GembaERC721Factory", owner.address, feeRecipient.address, voucherSigner.address);
   const erc721aFactory   = await dep("GembaERC721AFactory", owner.address, feeRecipient.address, voucherSigner.address);
   const erc1155Factory   = await dep("GembaERC1155Factory", owner.address, feeRecipient.address, voucherSigner.address);
@@ -37,7 +46,7 @@ async function deployAll() {
   return {
     FEE, PLATFORM_FEE_BPS,
     erc20Factory, taxFactory, advancedFactory, erc721Factory, erc721aFactory, erc1155Factory,
-    weth, mockRouter, swapRouter,
+    weth, mockRouter, swapRouter, v2Factory, v2Weth, v2Router,
     owner, feeRecipient, alice, bob, carol, mallory, outsider, voucherSigner,
   };
 }
@@ -87,9 +96,16 @@ async function createTax(f, caller, taxAddr, taxFee, { name = "Tax", symbol = "T
   return ethers.getContractAt("GembaERC20Tax", addr);
 }
 
+/** Advanced v2: one struct; the launch guard defaults to OFF unless the test sets it. */
+const advParams = (p) => ({
+  name: p.name, symbol: p.symbol, decimals: p.decimals, totalSupply: p.totalSupply, presaleAmount: p.presaleAmount,
+  taxReceiver: p.taxReceiver, buyTax: p.buyTax, sellTax: p.sellTax, transferTax: p.transferTax,
+  taxOnBuy: p.taxOnBuy, taxOnSell: p.taxOnSell, taxOnTransfer: p.taxOnTransfer,
+  antiBotDuration: p.antiBotDuration ?? 0, antiBotMaxWalletBps: p.antiBotMaxWalletBps ?? 0, antiBotSellBurnBps: p.antiBotSellBurnBps ?? 0,
+});
+
 async function createAdvanced(f, caller, p) {
-  const args = [p.name, p.symbol, p.decimals, p.totalSupply, p.presaleAmount, p.taxReceiver,
-    p.buyTax, p.sellTax, p.transferTax, p.taxOnBuy, p.taxOnSell, p.taxOnTransfer];
+  const args = [advParams(p)];
   const vs = await vx(f, caller);
   const addr = await f.connect(caller).createToken.staticCall(...args, ...vs, { value: FEE });
   await (await f.connect(caller).createToken(...args, ...vs, { value: FEE })).wait();
@@ -126,5 +142,5 @@ async function createERC1155(f, caller, p) {
 
 module.exports = {
   deployAll, FEE, PLATFORM_FEE_BPS, VOUCHER_TYPES, signVoucher, vx,
-  createERC20, createTax, createAdvanced, createERC721, createAdvancedNFT, createERC1155,
+  createERC20, createTax, createAdvanced, advParams, createERC721, createAdvancedNFT, createERC1155,
 };

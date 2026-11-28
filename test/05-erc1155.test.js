@@ -21,6 +21,18 @@ describe("GembaERC1155", () => {
     await expect(c.connect(alice).mint(alice.address, 6, 1)).to.be.reverted; // id > numberOfIds
   });
 
+  it("F2: mintBatch with a repeated id cannot pass the cap (was 300 minted with a cap of 100)", async () => {
+    const { erc1155Factory, alice } = await loadFixture(deployAll);
+    const c = await createERC1155(erc1155Factory, alice, p({ supplyPerToken: 100n, royaltyReceiver: alice.address }));
+    await expect(c.connect(alice).mintBatch(alice.address, [1, 1, 1], [100, 100, 100])).to.be.revertedWith("GembaERC1155: exceeds max supply");
+    await expect(c.connect(alice).mintBatch(alice.address, [1, 1], [60, 41])).to.be.revertedWith("GembaERC1155: exceeds max supply");
+    expect(await c["totalSupply(uint256)"](1)).to.equal(0n);
+    await c.connect(alice).mintBatch(alice.address, [1, 1, 2], [60, 40, 100]); // exactly the cap, repeated id allowed
+    expect(await c["totalSupply(uint256)"](1)).to.equal(100n);
+    await expect(c.connect(alice).mintBatch(alice.address, [1], [1])).to.be.revertedWith("GembaERC1155: exceeds max supply");
+    await expect(c.connect(alice).mintBatch(alice.address, [99], [1])).to.be.revertedWith("GembaERC1155: invalid ID");
+  });
+
   it("royalty capped 10%; uri getter", async () => {
     const { erc1155Factory, alice } = await loadFixture(deployAll);
     const c = await createERC1155(erc1155Factory, alice, p({ royaltyReceiver: alice.address, royaltyFee: 500 }));

@@ -84,6 +84,11 @@ contract GembaSwapRouter is Ownable, ReentrancyGuard {
         _;
     }
 
+    // 🔴 sqrtPriceLimitX96 must be 0 (audit 26.11.2026 M-1). A non-zero limit makes Uniswap stop part-way:
+    // the unspent ETH stayed in SwapRouter02 (anyone could take it with refundETH) and unspent tokens stayed in
+    // this router for good, while the 0.3 % fee was charged on the whole amount. With 0 a swap fills completely
+    // or reverts; the buyer's protection is amountOutMinimum. The parameter stays so the ABI does not change.
+
     // ===================== ETH → Token =====================
 
     /// @notice Swap ETH for tokens. Platform fee deducted from ETH input.
@@ -95,6 +100,7 @@ contract GembaSwapRouter is Ownable, ReentrancyGuard {
         uint256 deadline
     ) external payable nonReentrant checkDeadline(deadline) returns (uint256 amountOut) {
         require(msg.value > 0, "zero value");
+        require(sqrtPriceLimitX96 == 0, "price limit not supported");
 
         // Take platform fee
         uint256 fee = (msg.value * platformFee) / 10000;
@@ -115,7 +121,7 @@ contract GembaSwapRouter is Ownable, ReentrancyGuard {
                 recipient: msg.sender,
                 amountIn: swapAmount,
                 amountOutMinimum: amountOutMinimum,
-                sqrtPriceLimitX96: sqrtPriceLimitX96
+                sqrtPriceLimitX96: 0
             })
         );
 
@@ -134,6 +140,7 @@ contract GembaSwapRouter is Ownable, ReentrancyGuard {
         uint256 deadline
     ) external nonReentrant checkDeadline(deadline) returns (uint256 amountOut) {
         require(amountIn > 0, "zero amount");
+        require(sqrtPriceLimitX96 == 0, "price limit not supported");
 
         // Pull tokens from user — measure the amount ACTUALLY received so
         // fee-on-transfer tokens (which deliver less than amountIn) don't leave
@@ -153,7 +160,7 @@ contract GembaSwapRouter is Ownable, ReentrancyGuard {
                 recipient: address(this),
                 amountIn: received,
                 amountOutMinimum: amountOutMinimum,
-                sqrtPriceLimitX96: sqrtPriceLimitX96
+                sqrtPriceLimitX96: 0
             })
         );
 
@@ -196,6 +203,7 @@ contract GembaSwapRouter is Ownable, ReentrancyGuard {
         uint256 deadline
     ) external nonReentrant checkDeadline(deadline) returns (uint256 amountOut) {
         require(amountIn > 0, "zero amount");
+        require(sqrtPriceLimitX96 == 0, "price limit not supported");
 
         // Pull tokens from user — measure actual received for fee-on-transfer
         // tokens (A3); forceApprove for non-standard allowance tokens (A4).
@@ -240,7 +248,7 @@ contract GembaSwapRouter is Ownable, ReentrancyGuard {
                 recipient: msg.sender,
                 amountIn: remainingETH,
                 amountOutMinimum: amountOutMinimum,
-                sqrtPriceLimitX96: sqrtPriceLimitX96
+                sqrtPriceLimitX96: 0
             })
         );
 

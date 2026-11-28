@@ -7,11 +7,37 @@ import "./fees/FeeVoucher.sol";
 
 /**
  * @title GembaERC20AdvancedFactory
- * @notice Factory for deploying advanced ERC20 tokens with tax, presale, and anti-bot.
+ * @notice Factory for deploying advanced ERC20 tokens with tax, presale, and a launch anti-bot guard.
+ *         v2 (28.11.2026): no ban list; the guard is fixed at creation and capped (see GembaERC20Advanced);
+ *         every token creates its own Uniswap-V2 pool on this network's venue.
  *
  * Created via GembaTools — https://gembatools.io
  */
 contract GembaERC20AdvancedFactory is ReentrancyGuard, FeeVoucher {
+    struct CreateParams {
+        string name;
+        string symbol;
+        uint8 decimals;
+        uint256 totalSupply;
+        uint256 presaleAmount;
+        address taxReceiver;
+        uint16 buyTax;
+        uint16 sellTax;
+        uint16 transferTax;
+        bool taxOnBuy;
+        bool taxOnSell;
+        bool taxOnTransfer;
+        uint32 antiBotDuration;      // seconds, 0..900
+        uint16 antiBotMaxWalletBps;  // 0..300 (0 = no limit)
+        uint16 antiBotSellBurnBps;   // 0..5000 (0 = none)
+    }
+
+    string public constant VERSION = "2.0.0";
+
+    /// @notice The Uniswap-V2 venue every token's pool is created on.
+    address public immutable v2Factory;
+    address public immutable weth;
+
     address public owner;
     address public feeRecipient;
 
@@ -26,61 +52,59 @@ contract GembaERC20AdvancedFactory is ReentrancyGuard, FeeVoucher {
         _;
     }
 
-    constructor(address owner_, address feeRecipient_, address voucherSigner_) FeeVoucher(TYPE_ERC20_ADVANCED, voucherSigner_) {
+    constructor(address owner_, address feeRecipient_, address voucherSigner_, address v2Factory_, address weth_)
+        FeeVoucher(TYPE_ERC20_ADVANCED, voucherSigner_)
+    {
         require(owner_ != address(0), "GembaERC20AdvancedFactory: zero owner");
         require(feeRecipient_ != address(0), "GembaERC20AdvancedFactory: zero fee recipient");
+        require(v2Factory_ != address(0) && weth_ != address(0), "GembaERC20AdvancedFactory: zero venue");
+        v2Factory = v2Factory_;
+        weth = weth_;
         owner = owner_;
         feeRecipient = feeRecipient_;
     }
 
-    function createToken(
-        string calldata name_,
-        string calldata symbol_,
-        uint8 decimals_,
-        uint256 totalSupply_,
-        uint256 presaleAmount_,
-        address taxReceiver_,
-        uint16 buyTax_,
-        uint16 sellTax_,
-        uint16 transferTax_,
-        bool taxOnBuy_,
-        bool taxOnSell_,
-        bool taxOnTransfer_,
-        Voucher calldata voucher_,
-        bytes calldata signature_
-    ) external payable nonReentrant returns (address) {
+    function createToken(CreateParams calldata p, Voucher calldata voucher_, bytes calldata signature_)
+        external payable nonReentrant returns (address)
+    {
         // ===== CHECKS =====
         _redeemVoucher(voucher_, signature_);
-        require(bytes(name_).length > 0, "GembaERC20AdvancedFactory: empty name");
-        require(bytes(symbol_).length > 0, "GembaERC20AdvancedFactory: empty symbol");
-        require(totalSupply_ > 0, "GembaERC20AdvancedFactory: zero supply");
-        require(decimals_ <= 18, "GembaERC20AdvancedFactory: decimals exceeds 18");
-        require(buyTax_ <= 500, "GembaERC20AdvancedFactory: buy tax exceeds 5%");
-        require(sellTax_ <= 500, "GembaERC20AdvancedFactory: sell tax exceeds 5%");
-        require(transferTax_ <= 500, "GembaERC20AdvancedFactory: transfer tax exceeds 5%");
-        require(presaleAmount_ <= totalSupply_, "GembaERC20AdvancedFactory: presale exceeds supply");
+        require(bytes(p.name).length > 0, "GembaERC20AdvancedFactory: empty name");
+        require(bytes(p.symbol).length > 0, "GembaERC20AdvancedFactory: empty symbol");
+        require(p.totalSupply > 0, "GembaERC20AdvancedFactory: zero supply");
+        require(p.decimals <= 18, "GembaERC20AdvancedFactory: decimals exceeds 18");
+        require(p.buyTax <= 500, "GembaERC20AdvancedFactory: buy tax exceeds 5%");
+        require(p.sellTax <= 500, "GembaERC20AdvancedFactory: sell tax exceeds 5%");
+        require(p.transferTax <= 500, "GembaERC20AdvancedFactory: transfer tax exceeds 5%");
+        require(p.presaleAmount <= p.totalSupply, "GembaERC20AdvancedFactory: presale exceeds supply");
+        // the guard caps are enforced again by the token itself
 
         // ===== EFFECTS =====
         GembaERC20Advanced token = new GembaERC20Advanced(
             AdvancedTokenParams({
-                name: name_,
-                symbol: symbol_,
-                tokenDecimals: decimals_,
-                totalSupply: totalSupply_,
-                presaleAmount: presaleAmount_,
+                name: p.name,
+                symbol: p.symbol,
+                tokenDecimals: p.decimals,
+                totalSupply: p.totalSupply,
+                presaleAmount: p.presaleAmount,
                 owner: msg.sender,
-                taxReceiver: taxReceiver_,
-                buyTax: buyTax_,
-                sellTax: sellTax_,
-                transferTax: transferTax_,
-                taxOnBuy: taxOnBuy_,
-                taxOnSell: taxOnSell_,
-                taxOnTransfer: taxOnTransfer_
+                taxReceiver: p.taxReceiver,
+                buyTax: p.buyTax,
+                sellTax: p.sellTax,
+                transferTax: p.transferTax,
+                taxOnBuy: p.taxOnBuy,
+                taxOnSell: p.taxOnSell,
+                taxOnTransfer: p.taxOnTransfer,
+                antiBotDuration: p.antiBotDuration,
+                antiBotMaxWalletBps: p.antiBotMaxWalletBps,
+                antiBotSellBurnBps: p.antiBotSellBurnBps,
+                v2Factory: v2Factory,
+                weth: weth
             })
         );
 
         deployedContracts.push(address(token));
-        emit ContractDeployed(address(token), msg.sender, name_, symbol_);
+        emit ContractDeployed(address(token), msg.sender, p.name, p.symbol);
 
         _settleFee(feeRecipient, voucher_.feeWei);
 

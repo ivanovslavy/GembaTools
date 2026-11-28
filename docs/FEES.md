@@ -15,7 +15,7 @@ Ordered by value to the customer and by the complexity/risk of what is deployed.
 | ERC721 collection | 59 | NFT collection with royalties, metadata, supply cap |
 | ERC1155 multi-token | 69 | Up to 1000 ids, per-id caps, royalties — more surface than ERC721 |
 | ERC721A advanced NFT | 89 | Gas-optimised batch mint, owner-signed mint with single-use orders, batch transfer/burn |
-| ERC20 advanced token | 119 | Buy/sell/transfer tax, on-chain presale with page + embed, anti-bot, exclusions, ban list |
+| ERC20 advanced token | 119 | Buy/sell/transfer tax, on-chain presale with page + embed, launch anti-bot fixed at creation, own V2 pool, exclusions (no ban list) |
 | Personal Wallet | 199 | Custody of real value: 2-of-3 multisig, 3-of-3 + 72 h vetoable timelock for new recipients, allowlists — the highest stakes, separately audited |
 
 GMB discount: 20 % (`gmbDiscountPct`, overridable by `GMB_DISCOUNT_PCT`); GembaPay counts 1 GMB = €1.

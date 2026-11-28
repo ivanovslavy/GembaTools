@@ -1,0 +1,58 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "owner": "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+  "feeRecipient": "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+  "voucherSigner": "0xcbD92139F15108Dc95590D74dC8A83a4946CE535",
+  "reason": "audit 2026-11-26: H1/H2 (Advanced), F2 (ERC1155), M-1 (V3 router)",
+  "replaces": {
+    "erc20advanced": "0x99c950E41F889d9247674237f7B5c65ADaDE426B",
+    "erc1155": "0x21BedCc6641968697A46B780B3326Bfa96C062fC",
+    "swapRouter": "0x3c96FD37bFfD548898ba7CE11F97EB437A7B126B"
+  },
+  "contracts": {
+    "erc20advanced": {
+      "address": "0x95bc7f2670e817DB52181Bc0aca597a48639b42b",
+      "args": [
+        "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+        "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+        "0xcbD92139F15108Dc95590D74dC8A83a4946CE535",
+        "0xF62c03E08ada871A0bEb309762E260a7a6a880E6",
+        "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14"
+      ],
+      "tx": "0xae447727c0ffc0b07e55d62c76aa8ba8e60d499ecef32a3707dad61e0f63ba16",
+      "block": 12230910,
+      "deployedAt": "2026-11-28T15:37:13.162Z"
+    },
+    "erc1155": {
+      "address": "0xc0FB05cF51AeEcE442AE45c3C7636Cc09035347E",
+      "args": [
+        "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+        "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+        "0xcbD92139F15108Dc95590D74dC8A83a4946CE535"
+      ],
+      "tx": "0x6e3e461fe0d4aeba46139b54e99b4bb54e300f3a6eaac815406177e0b3e2432e",
+      "block": 12230912,
+      "deployedAt": "2026-11-28T15:37:38.175Z"
+    },
+    "swapRouter": {
+      "address": "0x120542336a928eC5A429919bDbA9D615E6d76B95",
+      "args": [
+        "0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E",
+        "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+        "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+        "30"
+      ],
+      "tx": "0x8a49d2f05d46c4c2e2d1afbadfd18e1a053ef8305c994625fd1ac345217ef64b",
+      "block": 12230915,
+      "deployedAt": "2026-11-28T15:38:13.631Z"
+    }
+  },
+  "extraRouterUnused": {
+    "address": "0x8E39cFD2E2f033Bf574BdCEDf368b16Eefd6fB33",
+    "tx": "0x31d138b57722e9ad19650776fa9048052d2ce71910b5adb2f2c4a410b35aa883",
+    "note": "deployed first; a lagging RPC read showed no code and the script deployed again (0x1205…). Same code, owner 0xB0Bf…; NOT used anywhere."
+  },
+  "checkedAt": "2026-11-28T15:38:47.625Z",
+  "checks": 16
+}

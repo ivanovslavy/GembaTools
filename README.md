@@ -34,7 +34,7 @@ Gemba Tools is a web-based SaaS platform where anyone can create and manage bloc
 | **ERC721 Collection** | NFT collection | €59 | ERC2981 royalties (max 10 %), configurable max supply, mint/mintBatch, burn. Auto `.json` URI suffix. OpenSea compatible. |
 | **ERC1155 Multi-Token** | Multi-token collection | €69 | 1–1000 token IDs, max supply per ID enforced, ERC2981 royalties, burn/burnBatch. No auto-mint at deploy. |
 | **ERC721A Advanced** | Gas-optimized NFT collection | €89 | ERC721A batch minting, owner-signed signature minting (one orderId = one mint), batch transfer/burn up to 100 NFTs. |
-| **ERC20 Advanced** | Token with tax, presale & anti-bot | €119 | Separate buy/sell/transfer tax (max 5 % each), built-in presale with buyer page and embed widget, anti-bot, exclusions, ban list. |
+| **ERC20 Advanced** | Token with tax, presale & anti-bot | €119 | Separate buy/sell/transfer tax (max 5 % each), built-in presale with buyer page and embed widget, a launch anti-bot fixed at creation (≤ 15 min, ≤ 3 % max wallet, ≤ 50 % burned sell), its own Uniswap V2 pool, exclusions. No ban list. |
 | **Rocket Launch Token** | Fair-launch ERC20 with anti-bot guardian | €149 | The [Rocket Token](https://github.com/ivanovslavy/ERC20-Rocket) logic with the creator's own name, symbol and supply. Deployed together with its own **launcher**: 100 % of the supply + the coin go into a Uniswap V2 pair, trading opens and ownership is renounced in ONE transaction. Guardian for tier 1/2/3 blocks: 1/2/3 % max wallet on buys, 50/40/30 % sell tax **burned**; then no tax, no limit, no owner power. |
 | **Personal Wallet** | 2-of-3 multisig savings wallet | €199 | The separately audited [PersonalWallet](https://github.com/ivanovslavy/personal-wallet), byte-for-byte: 2 of 3 owners move funds, a new recipient needs all 3 + a 72 h timelock that any one owner can veto, strict recipient/token allowlists, native/ERC-20/ERC-721/ERC-1155. |
 
@@ -81,7 +81,7 @@ network without Uniswap V3 (GembaBlockchain testnet) everything trades on V2.
 - **Burn LP Position** — burn empty V3 position NFTs or lock liquidity forever
 - **Renounce Ownership** — permanently give up contract ownership
 - **Manage Tax Token** — view tax token configuration
-- **Manage Advanced Token** — full dashboard: tax rates, presale (open/end/claim), anti-bot, address exclusions, DEX pair registration, ban list
+- **Manage Advanced Token** — full dashboard: tax rates, presale (open/end/claim), the launch anti-bot (shown, fixed at creation), address exclusions, extra DEX pairs
 - **Update Metadata** — update base URI and contract URI for NFT collections
 
 ### PRESALE — Token Launch Infrastructure
@@ -319,20 +319,23 @@ The deploy record is written to `scripts/deployed-vouchers-<network>.json`.
 
 ### Deployed Contracts (all verified)
 
-Voucher signer (backend key): `0xcbD92139F15108Dc95590D74dC8A83a4946CE535` · Owner: `0x8eB8Bf106EbC9834a2586D04F73866C7436Ce298` · Fee recipient: `0x65124A08c9BFE0A7176668EE351573059Ea38ccC`
+Voucher signer (backend key): `0xcbD92139F15108Dc95590D74dC8A83a4946CE535` · Owner and fee recipient (since 20.11.2026): `0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225`
 
 | Contract | Sepolia | GembaBlockchain Testnet |
 |----------|---------|-------------------------|
 | GembaERC20Factory | `0x53eDC1058AF1f2358D3ede976081065b414a0Bba` | `0xf4E91c67665C0e3cd9552BCD39633EDe28691cC6` |
 | GembaERC20TaxFactory | `0x1ED31D4aB9FA8f6ca0C53e31e22E2c969CAE9CdB` | `0x5885360baE6e349e5D0B03d20F08dc57b3eaB7AA` |
-| GembaERC20AdvancedFactory | `0x99c950E41F889d9247674237f7B5c65ADaDE426B` | `0x925f751d84817F079389B0be1727ae06c7206def` |
+| GembaERC20AdvancedFactory v2 (28.11.2026) | `0x95bc7f2670e817DB52181Bc0aca597a48639b42b` | `0x2a9ecEf31841Aa08Bd85Fb2c3D519885ED20d6d9` |
 | GembaERC721Factory | `0x43e5c8a2703774fe1FD29E7814513723078A7567` | `0x81391720828956D533df4F7C3B764b36d1889666` |
 | GembaERC721AFactory | `0x186981c897D5F395a0B376Cb9752ffEb1c73880a` | `0x8855E0c69F4461FE0dE577eA443dad5c1dBbA465` |
-| GembaERC1155Factory | `0x21BedCc6641968697A46B780B3326Bfa96C062fC` | `0x0671fe22Ab79E59BB014F41A3a18d38b8850FF84` |
+| GembaERC1155Factory (28.11.2026) | `0xc0FB05cF51AeEcE442AE45c3C7636Cc09035347E` | `0xD79D6FbD917e3cE54C28a10e56c924E0E6e35442` |
 | GembaPersonalWalletFactory | `0x72b1fdf87c995757FAa490A3F77c6CDEC67bDB70` | `0x5F10c9385b5620ed8FDAFD08c8e4BbD86D3DF0ce` |
-| GembaSwapRouter (audited, 30 bp) | `0x3c96FD37bFfD548898ba7CE11F97EB437A7B126B` | — |
+| GembaSwapRouter (30 bp, price limit must be 0 — 28.11.2026) | `0x120542336a928eC5A429919bDbA9D615E6d76B95` | — |
 | GembaRocketFactory (18.11.2026) | `0x255D8ec901C01Ecf2193ADF8e8ab51dA5F265bf9` | `0x71Db662b9B0489B382C5fA82Ed211e2E662F385C` |
 | GembaSwapRouterV2 (18.11.2026, 30 bp) | `0x6Dd6D546b75b5146C1e4D9fBd436892B6DEbA7FE` | `0x3b540321147dD267FA178Cb6bffA5E80E3CD9218` |
+
+The 28.11.2026 contracts fix the review of 26.11.2026 (Advanced H1/H2, ERC1155 F2, V3 router M-1) — see the last addendum of
+[`SECURITY-AUDIT.md`](SECURITY-AUDIT.md); records in `scripts/deployed-audit-fix-<network>.json`. The factories they replace had created no tokens.
 
 Uniswap V2 venue — Sepolia: factory `0xF62c03E08ada871A0bEb309762E260a7a6a880E6`, router `0xeE567Fe1712Faf6149d80dA1E6934E354124CfE3`,
 WETH `0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14` · GembaBlockchain testnet: factory `0x15752A99d2e06d001F5d228AA158EbD687276DB4`,

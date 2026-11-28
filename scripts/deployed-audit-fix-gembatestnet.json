@@ -1,0 +1,40 @@
+{
+  "network": "gembatestnet",
+  "chainId": 821207,
+  "owner": "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+  "feeRecipient": "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+  "voucherSigner": "0xcbD92139F15108Dc95590D74dC8A83a4946CE535",
+  "reason": "audit 2026-11-26: H1/H2 (Advanced), F2 (ERC1155), M-1 (V3 router)",
+  "replaces": {
+    "erc20advanced": "0x925f751d84817F079389B0be1727ae06c7206def",
+    "erc1155": "0x0671fe22Ab79E59BB014F41A3a18d38b8850FF84"
+  },
+  "contracts": {
+    "erc20advanced": {
+      "address": "0x2a9ecEf31841Aa08Bd85Fb2c3D519885ED20d6d9",
+      "args": [
+        "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+        "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+        "0xcbD92139F15108Dc95590D74dC8A83a4946CE535",
+        "0x15752A99d2e06d001F5d228AA158EbD687276DB4",
+        "0x4A74DB9c9cE285960d01B53a626945DDd100e8d8"
+      ],
+      "tx": "0x4b571d4f063e2e74868d31f6fd6f22ea600a64ae2c6f1646e78a346ac9155fe7",
+      "block": 5767668,
+      "deployedAt": "2026-11-28T15:39:02.407Z"
+    },
+    "erc1155": {
+      "address": "0xD79D6FbD917e3cE54C28a10e56c924E0E6e35442",
+      "args": [
+        "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+        "0xB0Bf76b7BE2DA59DF1332754701b74b3f4e73225",
+        "0xcbD92139F15108Dc95590D74dC8A83a4946CE535"
+      ],
+      "tx": "0x73d0bc8721f82ed999a1ad1760551ee46027c37ad437d8a6a1ea0c4a550a9d8b",
+      "block": 5767671,
+      "deployedAt": "2026-11-28T15:39:08.736Z"
+    }
+  },
+  "checkedAt": "2026-11-28T15:39:09.711Z",
+  "checks": 11
+}

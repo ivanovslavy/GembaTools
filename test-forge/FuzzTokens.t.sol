@@ -5,6 +5,16 @@ import {Test} from "forge-std/Test.sol";
 import {GembaERC20Tax} from "../contracts/GembaERC20Tax.sol";
 import {GembaERC20Advanced, AdvancedTokenParams} from "../contracts/GembaERC20Advanced.sol";
 
+/// Minimal V2 factory for the Advanced token's constructor (it creates its own pool). The pool is a plain address here:
+/// the fuzz tests below never trade through it.
+contract MockV2Factory {
+    mapping(address => mapping(address => address)) public getPair;
+    function createPair(address a, address b) external returns (address pair) {
+        pair = address(uint160(uint256(keccak256(abi.encode(a, b)))));
+        getPair[a][b] = pair; getPair[b][a] = pair;
+    }
+}
+
 contract FuzzTokens is Test {
     address owner = address(this);
     address taxRecv = address(0x7A);
@@ -31,6 +41,7 @@ contract FuzzTokens is Test {
         AdvancedTokenParams memory p;
         p.name = "A"; p.symbol = "A"; p.tokenDecimals = 18;
         p.totalSupply = 1_000_000; p.presaleAmount = 100_000; p.owner = owner; p.taxReceiver = owner;
+        p.v2Factory = address(new MockV2Factory()); p.weth = address(0xBEEF);
         GembaERC20Advanced t = new GembaERC20Advanced(p);
         uint256 presaleTokens = 100_000 * 1e18;
         rate = bound(rate, 1e15, 1e24);

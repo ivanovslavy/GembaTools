@@ -144,7 +144,7 @@ describe("FEE VOUCHERS — fail closed, single use, bound to creator / type / ch
     const bad = async (factory) => { const [v] = await vx(factory, f.alice); return [v, "0x" + "11".repeat(65)]; };
     await expect(f.erc20Factory.connect(f.alice).createToken("A", "A", 18, 1n, ...(await bad(f.erc20Factory)), { value: FEE })).to.be.reverted;
     await expect(f.taxFactory.connect(f.alice).createToken("B", "B", 18, 1n, f.bob.address, 500n, ...(await bad(f.taxFactory)), { value: FEE })).to.be.reverted;
-    await expect(f.advancedFactory.connect(f.alice).createToken("C", "C", 18, 100n, 0n, f.bob.address, 0, 0, 0, false, false, false, ...(await bad(f.advancedFactory)), { value: FEE })).to.be.reverted;
+    await expect(f.advancedFactory.connect(f.alice).createToken({ name: "C", symbol: "C", decimals: 18, totalSupply: 100n, presaleAmount: 0n, taxReceiver: f.bob.address, buyTax: 0, sellTax: 0, transferTax: 0, taxOnBuy: false, taxOnSell: false, taxOnTransfer: false, antiBotDuration: 0, antiBotMaxWalletBps: 0, antiBotSellBurnBps: 0 }, ...(await bad(f.advancedFactory)), { value: FEE })).to.be.reverted;
     await expect(f.erc721Factory.connect(f.alice).createToken("D", "D", 100n, "ipfs://d/", "ipfs://d.json", f.bob.address, 500, ...(await bad(f.erc721Factory)), { value: FEE })).to.be.reverted;
     await expect(f.erc721aFactory.connect(f.alice).createToken("E", "E", "ipfs://e/", 100n, 500, f.bob.address, ...(await bad(f.erc721aFactory)), { value: FEE })).to.be.reverted;
     await expect(f.erc1155Factory.connect(f.alice).createToken(

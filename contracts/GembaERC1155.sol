@@ -99,9 +99,13 @@ contract GembaERC1155 is ERC1155, ERC1155Supply, ERC2981, Ownable {
     ) external onlyOwner {
         for (uint256 i = 0; i < ids.length; i++) {
             require(ids[i] >= 1 && ids[i] <= totalIds, "GembaERC1155: invalid ID");
-            require(totalSupply(ids[i]) + amounts[i] <= maxSupplyPerToken, "GembaERC1155: exceeds max supply");
         }
         _mintBatch(to, ids, amounts, "");
+        // The cap is checked AFTER minting (audit 26.11.2026 F2): a batch that repeats an id (e.g. [1,1,1] x 100
+        // with a cap of 100) passed a per-entry check against the supply BEFORE the batch and minted 300.
+        for (uint256 i = 0; i < ids.length; i++) {
+            require(totalSupply(ids[i]) <= maxSupplyPerToken, "GembaERC1155: exceeds max supply");
+        }
     }
 
     // ===================== Burning =====================
